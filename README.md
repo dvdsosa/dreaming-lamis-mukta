@@ -5,6 +5,7 @@
 It is inspired by Lamis Mukta's talk *[Learning while you sleep: Beyond memory to dreaming](https://www.youtube.com/watch?v=tTcxVv8HHNw)* (Anthropic, AI Native DevCon 2026). It also follows the [dreams feature of Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/dreams). That API works for agents hosted on the Claude Platform; this skill brings the same idea to **Claude Code's local memories**.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25068594.svg)](https://doi.org/10.5281/zenodo.25068594)
 
 ![Animated demo in three steps: at 03:00 the nightly job reads three new sessions, applies one new memory you stated yourself and leaves three changes for review; the proposal lists each change as from you or from Claude, with its evidence; next morning, "review the dreaming" walks through them one by one and updates the memory folder](docs/images/demo.gif)
 

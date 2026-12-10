@@ -10,6 +10,7 @@ authors:
     affiliation: "Universidad de Las Palmas de Gran Canaria"
 repository-code: "https://github.com/dvdsosa/dreaming-lamis-mukta"
 url: "https://github.com/dvdsosa/dreaming-lamis-mukta"
+doi: "10.5281/zenodo.25068594"
 abstract: >-
   A Claude Code skill that consolidates the agent's auto-memory from past
   conversations while the user sleeps. A nightly job reads only the new part of
