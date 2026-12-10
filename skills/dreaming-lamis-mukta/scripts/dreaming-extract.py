@@ -2,6 +2,7 @@
 """Extract the conversational text of a Claude Code transcript (.jsonl).
 
 Usage: dreaming-extract.py <session.jsonl> <offset-bytes> <output.md>
+       dreaming-extract.py --mask <file>     (masks secrets in <file> in place)
 Reads only from <offset-bytes> on (what was already consolidated is skipped). Masks
 passwords, keys and tokens. Keeps what the user said, the text of the answers and the
 files written or edited; drops internal reasoning, tool results and metadata.
@@ -21,12 +22,34 @@ SECRETS = [
     r'\bAIza[0-9A-Za-z_-]{35}\b',                     # Google
     r'\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}',  # JWT
     r'(?i:\bbearer)\s+[A-Za-z0-9._~+/=-]{20,}',
-    r'(?i:\b(?:password|passwd|contraseña|api[_-]?key|secret|token)\b)\s*[:=]\s*["\']?[^\s"\']{6,}',
+    r'\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}',   # Stripe
+    r'\bwhsec_[A-Za-z0-9]{20,}',                         # Stripe webhooks
+    r'\bglpat-[A-Za-z0-9_-]{20,}',                       # GitLab
+    r'\bnpm_[A-Za-z0-9]{30,}',                           # npm
+    r'\bhf_[A-Za-z0-9]{30,}',                            # Hugging Face
+    r'\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}',     # SendGrid
+    r'\b(?:pypi|ya29)\.[A-Za-z0-9_-]{30,}',              # PyPI, Google OAuth
+    r'\b(?:ATATT|xapp-)[A-Za-z0-9_=-]{20,}',              # Atlassian, Slack app
+    r'https://hooks\.slack\.com/services/[A-Za-z0-9/]+',  # Slack webhooks
+    r'https://discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+',
+    r'\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@',      # user:password@ in URLs and DSNs
+    r'(?i:\b(?:[A-Z0-9]+_)*(?:password|passwd|pwd|contraseña|clave|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret)(?:_[A-Z0-9]+)*\b)\s*[:=]\s*["\']?[^\s"\',;]{6,}',
 ]
 SECRETS_RE = re.compile('|'.join(f'(?:{x})' for x in SECRETS), re.S)
 
 def mask(t):
     return SECRETS_RE.sub('[SECRET-MASKED]', t)
+
+if len(sys.argv) == 3 and sys.argv[1] == '--mask':
+    # Second line of defence: mask whatever a proposal or memory text might still contain
+    with open(sys.argv[2], encoding='utf-8') as f:
+        text = f.read()
+    masked = mask(text)
+    if masked != text:
+        with open(sys.argv[2], 'w', encoding='utf-8') as f:
+            f.write(masked)
+    print(len(SECRETS_RE.findall(text)))
+    sys.exit(0)
 
 src, offset, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 MAX_USER, MAX_ASSIST = 4000, 2500
