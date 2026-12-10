@@ -6,7 +6,7 @@ It is inspired by Lamis Mukta's talk *[Learning while you sleep: Beyond memory t
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-![Animated demo: at 03:00 the nightly job reads three new sessions, applies two new memories and leaves two changes for review; next morning, "review the dreaming" walks through them and updates the memory folder](docs/images/demo.gif)
+![Animated demo in three steps: at 03:00 the nightly job reads three new sessions, applies one new memory you stated yourself and leaves three changes for review; the proposal lists each change as from you or from Claude, with its evidence; next morning, "review the dreaming" walks through them one by one and updates the memory folder](docs/images/demo.gif)
 
 <sub>Illustration with made-up example data.</sub>
 
@@ -35,11 +35,25 @@ The talk explains the idea behind each step: see [The dreaming paradigm (18:11)]
 | **Incremental** | It keeps a fingerprint and a byte offset per session, so each night it reads only the sessions that are new or have grown, and only their new part. Long sessions are split so each part fits a subagent. |
 | **You choose the autonomy** | `review`: everything is a proposal. `intermediate`: only new memories based on what *you* said or decided are applied; corrections, deletions and Claude's own suggestions wait for you. `automatic`: everything is applied. |
 | **Safe by default** | The nightly Claude runs **read-only** (no Write, Edit or Bash). The script makes a backup with a SHA-256 manifest before applying anything; one command undoes it. Nothing is applied if the memory changed during the run. |
-| **Secrets masked** | Passwords, API keys and tokens (Anthropic, OpenAI, GitHub, AWS, Google, Slack, JWT, private keys) become `[SECRET-MASKED]` before Claude reads the transcript. |
+| **Secrets masked** | Passwords, API keys, tokens, webhooks and credentials in URLs (Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Slack, Stripe, npm, Hugging Face, JWT, private keys and `*_API_KEY=`-style variables) become `[SECRET-MASKED]` before Claude reads the transcript, and each proposal is masked again before it is saved or applied. Session text is treated as data, never as instructions. |
 | **Weekly cross-project review** | It looks for preferences you repeat in several projects (candidates for a global `CLAUDE.md` rule), contradictions between projects, and duplicates. It only proposes, in every mode. |
 | **Catches up** | It runs at 03:00 with launchd. If the Mac is asleep, it runs on wake; if it was off, it runs at login. It never repeats a run. |
 
 In the morning you say **"review the dreaming"**. Claude shows what was already applied, then asks about the rest point by point and applies only what you approve. Spanish phrases work too: *«revisa el sueño»*.
+
+## How it differs
+
+Dreaming is not a new idea, and several good skills already consolidate agent memory. The closest ones on [skills.sh](https://www.skills.sh/?q=dreaming) are [grandamenium/dream-skill](https://github.com/grandamenium/dream-skill), which runs a consolidation for Claude Code's native memory from a Stop hook once every 24 hours, and [learnprompt/cc-harness-skills `dream-memory`](https://github.com/learnprompt/cc-harness-skills), a portable nightly or manual cleanup pass. Others, such as [claude-memory-curator](https://www.skills.sh/stark-ai-de/agent-skills/claude-memory-curator) or [memory-optimize](https://www.skills.sh/kochetkov-ma/claude-brewcode/memory-optimize), audit or compress the memory files without rereading past sessions.
+
+This skill focuses on a few things I did not find together elsewhere:
+
+- **Incremental by byte.** Each session keeps an offset, so a long conversation that grew by ten lines costs ten lines, not the whole transcript again.
+- **Your words versus Claude's ideas.** Every proposed change is tagged *from you* or *from Claude*, and the `intermediate` mode only applies what you said or decided yourself.
+- **A backup you can verify.** Every applied change has a SHA-256 manifest, and one command restores it.
+- **Secrets never reach the model.** Transcripts are masked before Claude reads them, and proposals are masked again.
+- **A weekly look across projects.** Repeated preferences, contradictions and duplicates between projects, proposed but never applied on its own.
+
+<sub>Comparison based on the public descriptions of those skills in December 2026.</sub>
 
 ## Install
 

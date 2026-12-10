@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+title: "Dreaming for Claude Code: nightly, incremental consolidation of Claude Code's auto-memory"
+message: "If you use this skill in work you publish, please cite it, and please cite the talk it derives from."
+type: software
+authors:
+  - family-names: Sosa-Trejo
+    given-names: David
+    alias: dvdsosa
+    orcid: "https://orcid.org/0000-0002-6337-8698"
+    affiliation: "Universidad de Las Palmas de Gran Canaria"
+repository-code: "https://github.com/dvdsosa/dreaming-lamis-mukta"
+url: "https://github.com/dvdsosa/dreaming-lamis-mukta"
+abstract: >-
+  A Claude Code skill that consolidates the agent's auto-memory from past
+  conversations while the user sleeps. A nightly job reads only the new part of
+  each session, masks secrets, and asks a read-only Claude for a proposal with
+  evidence for every change. A configurable mode (review, intermediate or
+  automatic) decides what is applied; every change is backed up with a SHA-256
+  manifest and can be undone. A weekly review looks for repeated preferences,
+  contradictions and duplicates across projects.
+keywords:
+  - Claude Code
+  - agent memory
+  - memory consolidation
+  - dreaming
+  - large language models
+  - AI agents
+license: MIT
+version: 1.0.0
+date-released: "2026-12-10"
+references:
+  - type: generic
+    title: "Learning while you sleep: Beyond memory to dreaming"
+    authors:
+      - family-names: Mukta
+        given-names: Lamis
+    conference:
+      name: AI Native DevCon 2026
+    url: "https://www.youtube.com/watch?v=tTcxVv8HHNw"
+    notes: "The source talk. The dreaming idea comes from here."
