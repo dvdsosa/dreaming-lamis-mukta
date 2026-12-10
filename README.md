@@ -1,46 +1,91 @@
-# dreaming-lamis-mukta
+# Dreaming for Claude Code
 
-A Claude Code skill that consolidates ("dreams") Claude Code's auto-memory from your past conversations. You choose how much is applied on its own:
+**A Claude Code skill that "dreams" while you sleep.** Every night it rereads only the new parts of your conversations and consolidates Claude Code's auto-memory. It adds what is worth remembering and flags what went stale, contradicts something else or is duplicated. You review the result in the morning with one sentence: *"review the dreaming"*.
 
-- `revisar` (review): every change is only a proposal;
-- `intermedio` (intermediate): only new memories based on what you said or decided are applied;
-- `automatico` (automatic): everything is applied.
+It is inspired by Lamis Mukta's talk *[Learning while you sleep: Beyond memory to dreaming](https://www.youtube.com/watch?v=tTcxVv8HHNw)* (Anthropic, AI Native DevCon 2026). It also follows the [dreams feature of Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/dreams). That API works for agents hosted on the Claude Platform; this skill brings the same idea to **Claude Code's local memories**.
 
-There is always a backup first, verified with a SHA-256 manifest, and one command to undo. Passwords, API keys and tokens in your conversations are masked before Claude reads them. Once a week, a cross-project review looks for preferences repeated across projects, contradictions and duplicates. That review only proposes; nothing is applied.
-
-It is inspired by the memory and dreaming talk that Lamis Mukta (Anthropic) gave at AI Native DevCon. Anthropic's Managed Agents API offers dreaming in the cloud: `POST /v1/dreams` takes a memory store and 1–100 sessions. This skill does the same locally for Claude Code, and it is **incremental**: each night it reads only the sessions that are new or have grown, and only the part of each one that has not been consolidated yet.
-
-## What it does
-
-- **"Revisa el dreaming" / "revisa el sueño"** ("review the dreaming"): one phrase to review everything that is pending. That covers the current project's proposal and the weekly review. Claude asks you point by point and applies only what you approve, after a backup.
-- **Manual dreaming:** Sonnet subagents read the new session text and audit the memory against the project files, then produce a proposal with evidence.
-- **Nightly dreaming (macOS):** a `launchd` job runs at 03:00, or on wake or login if that time was missed.
-  - It runs `claude -p` **read-only** (no Write, Edit or Bash) on each project that has new sessions.
-  - It saves the proposal to `~/.claude/dreaming/propuestas/`. Then it applies only what your chosen mode allows, after a backup. Undo with `dreaming-undo.sh`.
-
-## Install
-
-```sh
-git clone https://github.com/<you>/dreaming-lamis-mukta ~/.claude/skills/dreaming-lamis-mukta
-zsh ~/.claude/skills/dreaming-lamis-mukta/scripts/install.sh --mode intermedio   # nightly at 03:00
-~/.claude/dreaming/dreaming-nightly.sh --dry-run                         # see what it would process
-```
-
-Requirements: macOS, Claude Code (`claude` on the PATH), Python 3.
-
-The skill and the proposals are written in Spanish.
-
-## References
-
-- **Source talk:** Lamis Mukta (Anthropic), *Learning while you sleep: Beyond memory to dreaming*, AI Native DevCon, June 2026. [YouTube](https://www.youtube.com/watch?v=tTcxVv8HHNw). See [18:11 · The dreaming paradigm](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1091s) and [21:54 · Designing dreaming workflows](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1314s).
-- **Official docs, Claude Managed Agents dreams (research preview):** [platform.claude.com/docs/en/managed-agents/dreams](https://platform.claude.com/docs/en/managed-agents/dreams) ([Spanish](https://platform.claude.com/docs/es/managed-agents/dreams)).
-  - A dream takes a memory store plus 1–100 sessions and creates a **new** memory store; the input store is never modified.
-  - It runs asynchronously and needs the `managed-agents-2026-04-01` and `dreaming-2026-04-21` beta headers.
-- **Announcements:** [changelog](https://claude.com/changelog/managed-agents-dreaming-preview) · [blog post](https://claude.com/blog/new-in-claude-managed-agents).
-
-The dreams API is for agents built on Claude Managed Agents, not for Claude Code. This skill brings the same idea to Claude Code's local memories.
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
 
+## Why
 
-**ES —** Skill de Claude Code que consolida («dreaming») las memorias automáticas a partir de las conversaciones. Tú eliges el modo: revisar, intermedio o automático, siempre con copia de seguridad verificada y opción de deshacer. Oculta los secretos y hace un repaso semanal entre proyectos que solo propone. Se inspira en la charla de Lamis Mukta (Anthropic) en AI Native DevCon ([vídeo](https://www.youtube.com/watch?v=tTcxVv8HHNw)) y en la [documentación oficial de dreams](https://platform.claude.com/docs/es/managed-agents/dreams). Las instrucciones completas están en [SKILL.md](SKILL.md).
+Claude Code saves memories per project (`~/.claude/projects/<project>/memory/`) but never cleans them up. After a few weeks:
+
+- decisions you made in a conversation never reached the memory;
+- an old deadline still sits there after you moved it;
+- the same fact lives in three projects, with two different values.
+
+Dreaming is the fix the talk proposes: an offline pass that rereads sessions and memory together and produces a better memory.
+
+## What it does
+
+| | |
+|---|---|
+| **Incremental** | It keeps a fingerprint and a byte offset per session, so each night it reads only the sessions that are new or have grown, and only their new part. Long sessions are split so each part fits a subagent. |
+| **You choose the autonomy** | `review`: everything is a proposal. `intermediate`: only new memories based on what *you* said or decided are applied; corrections, deletions and Claude's own suggestions wait for you. `automatic`: everything is applied. |
+| **Safe by default** | The nightly Claude runs **read-only** (no Write, Edit or Bash). The script makes a backup with a SHA-256 manifest before applying anything; one command undoes it. Nothing is applied if the memory changed during the run. |
+| **Secrets masked** | Passwords, API keys and tokens (Anthropic, OpenAI, GitHub, AWS, Google, Slack, JWT, private keys) become `[SECRET-MASKED]` before Claude reads the transcript. |
+| **Weekly cross-project review** | It looks for preferences you repeat in several projects (candidates for a global `CLAUDE.md` rule), contradictions between projects, and duplicates. It only proposes, in every mode. |
+| **Catches up** | It runs at 03:00 with launchd. If the Mac is asleep, it runs on wake; if it was off, it runs at login. It never repeats a run. |
+
+In the morning you say **"review the dreaming"**. Claude shows what was already applied, then asks about the rest point by point and applies only what you approve. Spanish phrases work too: *«revisa el sueño»*.
+
+## Install
+
+### Any agent, with the skills CLI
+
+```bash
+npx skills add dvdsosa/dreaming-lamis-mukta
+```
+
+### Claude Code plugin
+
+```bash
+claude plugin marketplace add dvdsosa/dreaming-lamis-mukta
+claude plugin install dreaming
+```
+
+### Turn on the nightly job (macOS)
+
+Ask Claude *"set up nightly dreaming"*. It asks which mode you want and runs the installer. Or run it yourself:
+
+```bash
+zsh <skill-folder>/scripts/install.sh --mode intermediate   # every night at 03:00
+~/.claude/dreaming/dreaming-nightly.sh --dry-run             # free: see what it would process
+```
+
+The installer starts nothing right away; the first run is at the scheduled time. To change the mode, run it again with another `--mode`. To remove it, run it with `--uninstall`.
+
+**Requirements:** macOS (for the launchd job), Claude Code with the `claude` command on the PATH, and Python 3. Manual dreaming ("run a dreaming on this project") works on any system.
+
+## Cost
+
+Each night with new conversations runs one headless Claude Code session per changed project, using Sonnet and Sonnet subagents. Nights with no changes cost nothing. The **first** night processes your whole history, so it is the expensive one; after that, only what is new. You can try one project first: `ONLY=<part-of-the-path> ~/.claude/dreaming/dreaming-nightly.sh --force`.
+
+## Files
+
+```
+skills/dreaming-lamis-mukta/
+├── SKILL.md                  instructions Claude follows
+└── scripts/
+    ├── dreaming-nightly.sh   the nightly job and the weekly review
+    ├── dreaming-check.sh     per-session fingerprints: what is new since the last run
+    ├── dreaming-extract.py   transcript → readable text, from a byte offset, secrets masked
+    ├── dreaming-apply.py     applies a proposal according to the mode, with backup and manifest
+    ├── dreaming-undo.sh      restores a verified backup
+    └── install.sh            launchd job and mode
+```
+
+State lives in `~/.claude/dreaming/`: the proposals, backups, logs and per-project fingerprints.
+
+## References
+
+- **Lamis Mukta (Anthropic),** *Learning while you sleep: Beyond memory to dreaming*, AI Native DevCon, June 2026. [Video](https://www.youtube.com/watch?v=tTcxVv8HHNw). Key chapters: [The dreaming paradigm (18:11)](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1091s) and [Designing dreaming workflows (21:54)](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1314s).
+- **Claude Managed Agents, dreams** (research preview): [documentation](https://platform.claude.com/docs/en/managed-agents/dreams) · [changelog](https://claude.com/changelog/managed-agents-dreaming-preview) · [announcement](https://claude.com/blog/new-in-claude-managed-agents).
+
+This is an independent project. It is not affiliated with, or endorsed by, Lamis Mukta or Anthropic. See [NOTICE](NOTICE).
+
+## License
+
+[MIT](LICENSE) © 2026 David Sosa-Trejo

@@ -1,0 +1,12 @@
+Dreaming for Claude Code (dreaming-lamis-mukta)
+Copyright (c) 2026 David Sosa-Trejo
+
+This skill is inspired by the talk "Learning while you sleep: Beyond memory to
+dreaming" by Lamis Mukta (Anthropic), AI Native DevCon, June 2026
+(https://www.youtube.com/watch?v=tTcxVv8HHNw), and by the dreams feature of
+Claude Managed Agents (https://platform.claude.com/docs/en/managed-agents/dreams).
+
+The skill name credits that talk as the source of the idea. This is an
+independent project: it is not affiliated with, sponsored by or endorsed by
+Lamis Mukta or Anthropic. All code and text in this repository are original.
+"Claude" and "Claude Code" are trademarks of Anthropic.

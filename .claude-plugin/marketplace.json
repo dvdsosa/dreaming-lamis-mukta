@@ -1,0 +1,23 @@
+{
+  "name": "dreaming-lamis-mukta",
+  "owner": {
+    "name": "David Sosa-Trejo",
+    "url": "https://github.com/dvdsosa"
+  },
+  "metadata": {
+    "description": "Nightly incremental dreaming (memory consolidation) for Claude Code.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "dreaming",
+      "source": "./",
+      "description": "Consolidates Claude Code's auto-memory from your conversations every night, with modes, verified backups and undo.",
+      "version": "1.0.0",
+      "author": { "name": "David Sosa-Trejo" },
+      "homepage": "https://github.com/dvdsosa/dreaming-lamis-mukta",
+      "license": "MIT",
+      "keywords": ["memory", "dreaming", "auto-memory", "consolidation", "claude-code"]
+    }
+  ]
+}
