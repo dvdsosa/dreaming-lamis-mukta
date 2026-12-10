@@ -85,11 +85,13 @@ The installer starts nothing right away; the first run is at the scheduled time.
 
 **Requirements:** zsh, Python 3 and Claude Code with the `claude` command on the PATH. On Linux and WSL, also systemd (on WSL, `systemd=true` in `/etc/wsl.conf`); install zsh with `sudo apt install zsh` if it is missing. Manual dreaming ("run a dreaming on this project") works on any system.
 
-| | Schedules with | Catches up a missed night |
-|---|---|---|
-| macOS | launchd | on wake or at login |
-| Linux | systemd user timer (with lingering) | at the next start-up |
-| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on |
+| | Schedules with | Catches up a missed night | Tested on |
+|---|---|---|---|
+| macOS | launchd | on wake or at login | macOS 27.2 (Apple Silicon): nightly runs with Claude |
+| Linux | systemd user timer (with lingering) | at the next start-up | Ubuntu 24.04.5 LTS, systemd 255: install, timer and a real run with Claude |
+| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on | Windows 11 (build 26300), WSL 2.7.11, Ubuntu 24.04.4 LTS: install, timer and a real run with Claude. The `--wsl-task` Windows task is not tested yet. |
+
+All three ran with zsh 5.9 and Python 3.12 or later, in December 2026.
 
 ## Cost
 
