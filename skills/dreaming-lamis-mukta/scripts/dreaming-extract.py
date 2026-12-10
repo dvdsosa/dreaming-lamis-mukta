@@ -33,7 +33,16 @@ SECRETS = [
     r'https://hooks\.slack\.com/services/[A-Za-z0-9/]+',  # Slack webhooks
     r'https://discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+',
     r'\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@',      # user:password@ in URLs and DSNs
-    r'(?i:\b(?:[A-Z0-9]+_)*(?:password|passwd|pwd|contraseña|clave|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret)(?:_[A-Z0-9]+)*\b)\s*[:=]\s*["\']?[^\s"\',;]{6,}',
+    r'(?i:\b(?:[A-Z0-9]+_)*(?:password|passwd|pwd|contraseña|clave|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret)(?:_[A-Z0-9]+)*\b)[*_]{0,2}\s*[:=]\s*[*_]{0,2}\s*["\'`]?[^\s"\'`,;*]{6,}',
+    # A password said in prose: «la password X», «the password is `X`», «contraseña nueva, `X`».
+    # Only values that look like one: quoted, or with letters+digits, a lower-then-upper
+    # mix or a symbol, so ordinary words («contraseña nueva») are left alone.
+    r'(?i:\b(?:password|passwd|passphrase|pwd|contraseña|clave)\b)[*_]{0,2}'
+    r'(?:\s+(?i:is|es|was|era|será|sería|would be|nueva|new))?[*_]{0,2}\s*[:=,]?\s*[*_]{0,2}\s*'
+    r'(?:`[^`\s]{6,}`|"[^"\s]{6,}"|\'[^\'\s]{6,}\''
+    r'|(?=[^\s,;.]*[0-9])(?=[^\s,;.]*[A-Za-z])[^\s"\'`,;*]{8,}'
+    r'|(?=[^\s,;.]*[a-z][^\s,;.]*[A-Z])[^\s"\'`,;*]{8,}'
+    r'|(?=[^\s,;]*[!#$%&?@^~+=])[^\s"\'`,;*]{8,})',
 ]
 SECRETS_RE = re.compile('|'.join(f'(?:{x})' for x in SECRETS), re.S)
 

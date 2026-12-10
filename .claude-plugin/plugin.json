@@ -1,6 +1,6 @@
 {
   "name": "dreaming",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Nightly, incremental 'dreaming' for Claude Code: rereads only the new parts of your conversations and consolidates Claude Code's auto-memory, with review/intermediate/automatic modes, verified backups and undo, secret masking and a weekly cross-project review. Inspired by Lamis Mukta's AI Native DevCon talk.",
   "author": {
     "name": "David Sosa-Trejo",

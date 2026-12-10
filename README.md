@@ -36,7 +36,7 @@ The talk explains the idea behind each step: see [The dreaming paradigm (18:11)]
 | **Incremental** | It keeps a fingerprint and a byte offset per session, so each night it reads only the sessions that are new or have grown, and only their new part. Long sessions are split so each part fits a subagent. |
 | **You choose the autonomy** | `review`: everything is a proposal. `intermediate`: only new memories based on what *you* said or decided are applied; corrections, deletions and Claude's own suggestions wait for you. `automatic`: everything is applied. |
 | **Safe by default** | The nightly Claude runs **read-only** (no Write, Edit or Bash). The script makes a backup with a SHA-256 manifest before applying anything; one command undoes it. Nothing is applied if the memory changed during the run. |
-| **Secrets masked** | Passwords, API keys, tokens, webhooks and credentials in URLs (Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Slack, Stripe, npm, Hugging Face, JWT, private keys and `*_API_KEY=`-style variables) become `[SECRET-MASKED]` before Claude reads the transcript, and each proposal is masked again before it is saved or applied. Session text is treated as data, never as instructions. |
+| **Secrets masked** | Passwords (also when written in prose, like *“the password is X”*), API keys, tokens, webhooks and credentials in URLs (Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Slack, Stripe, npm, Hugging Face, JWT, private keys and `*_API_KEY=`-style variables) become `[SECRET-MASKED]` before Claude reads the transcript, and each proposal is masked again before it is saved or applied. Session text is treated as data, never as instructions. |
 | **Weekly cross-project review** | It looks for preferences you repeat in several projects (candidates for a global `CLAUDE.md` rule), contradictions between projects, and duplicates. It only proposes, in every mode. |
 | **Catches up** | It runs at 03:00 with launchd on macOS or a systemd timer on Linux and WSL. A missed night runs on wake, at login or at the next start-up; on WSL, an optional Windows task starts WSL at night. It never repeats a run. |
 
@@ -89,7 +89,7 @@ The installer starts nothing right away; the first run is at the scheduled time.
 |---|---|---|---|
 | macOS | launchd | on wake or at login | macOS 27.2 (Apple Silicon): nightly runs with Claude |
 | Linux | systemd user timer (with lingering) | at the next start-up | Ubuntu 24.04.5 LTS, systemd 255: install, timer and a real run with Claude |
-| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on | Windows 11 (build 26300), WSL 2.7.11, Ubuntu 24.04.4 LTS: install, timer and a real run with Claude. The `--wsl-task` Windows task is not tested yet. |
+| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on | Windows 11 (build 26300), WSL 2.7.11 (kernel 6.18.33), Ubuntu 24.04.4 LTS: install, timer and a real run with Claude. The `--wsl-task` Windows task is installed but has not fired yet. |
 
 All three ran with zsh 5.9 and Python 3.12 or later, in December 2026.
 
