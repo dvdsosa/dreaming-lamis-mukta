@@ -1,7 +1,8 @@
 #!/bin/zsh
 # dreaming-nightly.sh — incremental nightly "dreaming" of Claude Code's memories.
 #
-# Run by launchd at the scheduled hour (and at login, to catch up on a missed night).
+# Run by launchd (macOS) or a systemd user timer (Linux, WSL) at the scheduled hour, and
+# at login or start-up, to catch up on a missed night.
 # For each project with new or changed sessions:
 #   1. extract ONLY the new text of those sessions (dreaming-extract.py)
 #   2. run headless Claude Code (read-only: no Write, Edit or Bash) to propose changes
@@ -16,9 +17,14 @@
 #          --init (record the current state of every project without processing anything),
 #          --weekly (run only the cross-project review, now).
 # Environment: ONLY=<text> (limit to projects whose path contains it), DREAM_MODEL (default
-#          sonnet), MAX_SES (sessions per project per night, default 15), MIN_CHARS (default 1500).
+#          sonnet), MAX_SES (sessions per project per night, default 15), MIN_CHARS (default 1500),
+#          DREAM_WAIT=1 (wait for a run in progress instead of exiting).
 setopt null_glob
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+# Portable across macOS and Linux: zsh builtins instead of BSD/GNU stat and date
+zmodload -F zsh/stat b:zstat
+zmodload zsh/datetime
+sha256() { if command -v shasum >/dev/null; then shasum -a 256; else sha256sum; fi }
 D=~/.claude/dreaming
 CHECK=$D/dreaming-check.sh
 MODEL=${DREAM_MODEL:-sonnet}
@@ -29,19 +35,31 @@ log=$D/logs/$(date +%Y-%m).log
 exec >>$log 2>&1
 echo "=== $(date '+%Y-%m-%d %H:%M:%S') start ${*:-}"
 
+# One run at a time (on WSL the systemd timer and the Windows task may start together).
+# DREAM_WAIT=1 (set by the Windows task) waits for the other run instead of leaving: that
+# keeps the wsl.exe session, and so the WSL virtual machine, alive until it finishes.
+zmodload zsh/system
+: >> $D/nightly.lock   # zsystem flock does not create the file
+if [[ -n $DREAM_WAIT ]]; then
+  zsystem flock -f lockfd $D/nightly.lock || { echo "ERROR: could not lock $D/nightly.lock; exiting."; exit 1 }
+else
+  zsystem flock -t 0 -f lockfd $D/nightly.lock 2>/dev/null || { echo "Another dreaming run is in progress; exiting."; exit 0 }
+fi
+
+# Apply mode (required) and hour: set by install.sh in $D/config
+[[ -f $D/config ]] && source $D/config
+
 # Catch up without repeating: run only if the last run is older than the last scheduled
-# time (DREAM_HOUR, default 3:00). If the Mac was off at that time, the login run catches
-# up; if it already ran, it does nothing.
+# time (DREAM_HOUR, default 3:00). If the computer was off at that time, the login or
+# start-up run catches up; if it already ran, it does nothing.
 stamp=$D/last-nightly
 H=${DREAM_HOUR:-3}
-today=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) $(printf %02d $H):00:00" +%s)
-last_sched=$(( $(date +%s) >= today ? today : today - 86400 ))
-if [[ -z $1 && -f $stamp ]] && (( $(stat -f %m $stamp) >= last_sched )); then
+strftime -r -s today '%Y-%m-%d %H:%M:%S' "$(strftime %Y-%m-%d $EPOCHSECONDS) $(printf %02d $H):00:00"
+last_sched=$(( EPOCHSECONDS >= today ? today : today - 86400 ))
+if [[ -z $1 && -f $stamp ]] && (( $(zstat +mtime -- $stamp) >= last_sched )); then
   echo "Already ran after the last scheduled time; nothing to do."; exit 0
 fi
 
-# Apply mode (required): set by install.sh --mode in $D/config
-[[ -f $D/config ]] && source $D/config
 case $MODE in
   review|intermediate|automatic) ;;
   *) echo "ERROR: no mode set. Run install.sh --mode review|intermediate|automatic"; exit 1;;
@@ -122,7 +140,7 @@ RULES
 - Tell apart what the user said or decided from what Claude only proposed.
 - Personal data: do not copy it beyond what the memory already holds."
 
-  hmem() { cat /dev/null $mem/*.md(N) | shasum -a 256 }
+  hmem() { cat /dev/null $mem/*.md(N) | sha256 }
   before=$(hmem)
   claude -p "$prompt" --model $MODEL --permission-mode dontAsk --no-session-persistence \
     --add-dir $mem $work \
@@ -150,7 +168,7 @@ done
 # ── Weekly cross-project review (proposes only) ──
 wk=$D/last-weekly
 if [[ $1 != --dry-run && $1 != --init && -z $ONLY ]] && (( ${#memdirs} >= 2 )) && \
-   { [[ $1 == --weekly || ! -f $wk ]] || (( $(date +%s) - $(stat -f %m $wk) >= 6*86400 + 43200 )) }; then
+   { [[ $1 == --weekly || ! -f $wk ]] || (( EPOCHSECONDS - $(zstat +mtime -- $wk) >= 6*86400 + 43200 )) }; then
   tw=$D/work/cross-project/$day; rm -rf $tw; mkdir -p $tw
   for g in ~/.claude/CLAUDE.md ~/.claude/AGENTS.md; do [[ -f $g ]] && cp $g $tw/global-${g:t}; done
   outw=$D/proposals/cross-project-$day.md
@@ -187,6 +205,11 @@ fi
 
 [[ $1 == --dry-run || $1 == --init || $1 == --weekly || -n $ONLY ]] || touch $stamp
 if (( ${#done_list} )); then
-  osascript -e "display notification \"Mode $MODE. Proposals for: ${(j:, :)done_list}\" with title \"Nightly dreaming\" sound name \"default\"" 2>/dev/null
+  msg="Mode $MODE. Proposals for: ${(j:, :)done_list}"
+  if [[ $OSTYPE == darwin* ]]; then
+    osascript -e "display notification \"$msg\" with title \"Nightly dreaming\" sound name \"default\"" 2>/dev/null
+  elif command -v notify-send >/dev/null; then
+    notify-send "Nightly dreaming" "$msg" 2>/dev/null
+  fi
 fi
 echo "=== $(date '+%H:%M:%S') end"

@@ -38,7 +38,7 @@ The talk explains the idea behind each step: see [The dreaming paradigm (18:11)]
 | **Safe by default** | The nightly Claude runs **read-only** (no Write, Edit or Bash). The script makes a backup with a SHA-256 manifest before applying anything; one command undoes it. Nothing is applied if the memory changed during the run. |
 | **Secrets masked** | Passwords, API keys, tokens, webhooks and credentials in URLs (Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Slack, Stripe, npm, Hugging Face, JWT, private keys and `*_API_KEY=`-style variables) become `[SECRET-MASKED]` before Claude reads the transcript, and each proposal is masked again before it is saved or applied. Session text is treated as data, never as instructions. |
 | **Weekly cross-project review** | It looks for preferences you repeat in several projects (candidates for a global `CLAUDE.md` rule), contradictions between projects, and duplicates. It only proposes, in every mode. |
-| **Catches up** | It runs at 03:00 with launchd. If the Mac is asleep, it runs on wake; if it was off, it runs at login. It never repeats a run. |
+| **Catches up** | It runs at 03:00 with launchd on macOS or a systemd timer on Linux and WSL. A missed night runs on wake, at login or at the next start-up; on WSL, an optional Windows task starts WSL at night. It never repeats a run. |
 
 In the morning you say **"review the dreaming"**. Claude shows what was already applied, then asks about the rest point by point and applies only what you approve. Spanish phrases work too: *«revisa el sueño»*.
 
@@ -71,18 +71,25 @@ claude plugin marketplace add dvdsosa/dreaming-lamis-mukta
 claude plugin install dreaming
 ```
 
-### Turn on the nightly job (macOS)
+### Turn on the nightly job (macOS, Linux, WSL)
 
 Ask Claude *"set up nightly dreaming"*. It asks which mode you want and runs the installer. Or run it yourself:
 
 ```bash
 zsh <skill-folder>/scripts/install.sh --mode intermediate   # every night at 03:00
+# on WSL, add --wsl-task to let Windows start WSL at 03:00
 ~/.claude/dreaming/dreaming-nightly.sh --dry-run             # free: see what it would process
 ```
 
 The installer starts nothing right away; the first run is at the scheduled time. To change the mode, run it again with another `--mode`. To remove it, run it with `--uninstall`.
 
-**Requirements:** macOS (for the launchd job), Claude Code with the `claude` command on the PATH, and Python 3. Manual dreaming ("run a dreaming on this project") works on any system.
+**Requirements:** zsh, Python 3 and Claude Code with the `claude` command on the PATH. On Linux and WSL, also systemd (on WSL, `systemd=true` in `/etc/wsl.conf`); install zsh with `sudo apt install zsh` if it is missing. Manual dreaming ("run a dreaming on this project") works on any system.
+
+| | Schedules with | Catches up a missed night |
+|---|---|---|
+| macOS | launchd | on wake or at login |
+| Linux | systemd user timer (with lingering) | at the next start-up |
+| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on |
 
 ## Cost
 
@@ -99,7 +106,7 @@ skills/dreaming-lamis-mukta/
     ├── dreaming-extract.py   transcript → readable text, from a byte offset, secrets masked
     ├── dreaming-apply.py     applies a proposal according to the mode, with backup and manifest
     ├── dreaming-undo.sh      restores a verified backup
-    └── install.sh            launchd job and mode
+    └── install.sh            nightly job (launchd, systemd, Windows task) and mode
 ```
 
 State lives in `~/.claude/dreaming/`: the proposals, backups, logs and per-project fingerprints.

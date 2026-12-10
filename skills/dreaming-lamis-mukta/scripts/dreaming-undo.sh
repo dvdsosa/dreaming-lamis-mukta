@@ -8,13 +8,14 @@
 #   <backup-dir>.before-undo, in case you regret the undo. If the backup has a
 #   MANIFEST.sha256 it is verified first and, if anything does not match, nothing is restored.
 set -e
+sha256() { if command -v shasum >/dev/null; then shasum -a 256 "$@"; else sha256sum "$@"; fi }
 backup=${1:A}
 [[ -d $backup ]] || { echo "Backup not found: $1"; exit 1 }
 key=${backup:h:t}
 mem=~/.claude/projects/$key/memory
 [[ -d ~/.claude/projects/$key ]] || { echo "Project not found: $key"; exit 1 }
 if [[ -f $backup/MANIFEST.sha256 ]]; then
-  (cd $backup && shasum -a 256 -c --quiet MANIFEST.sha256) || { echo "The backup does not match its manifest: nothing restored."; exit 1 }
+  (cd $backup && sha256 -c --quiet MANIFEST.sha256) || { echo "The backup does not match its manifest: nothing restored."; exit 1 }
   echo "Backup verified against its SHA-256 manifest."
 fi
 safety=$backup.before-undo

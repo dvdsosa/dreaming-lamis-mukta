@@ -16,6 +16,12 @@
 # next time (there is no point consolidating a conversation halfway through).
 # State lives in ~/.claude/dreaming/<key>.state and <key>.sessions (outside memory/).
 set -e
+# Portable across macOS and Linux: zsh builtins instead of BSD/GNU stat and date
+zmodload -F zsh/stat b:zstat
+zmodload zsh/datetime
+sha256() { if command -v shasum >/dev/null; then shasum -a 256; else sha256sum; fi }
+# "path size mtime" of a file (the link itself, not its target)
+fline() { local -A st; zstat -L -H st -- $1 && print -r -- "$1 $st[size] $st[mtime]" }
 ACTIVE_MIN=${ACTIVE_MIN:-60}
 proj=${1:A}
 [[ -d $proj ]] || { echo "Not found: $1"; exit 1 }
@@ -26,10 +32,10 @@ cc=~/.claude/projects/$key
 state=~/.claude/dreaming/$key.state
 sesfile=~/.claude/dreaming/$key.sessions
 
-h_mem=$(cat /dev/null $cc/memory/*.md(N) | shasum -a 256 | cut -c1-16)
-[[ $2 == --sessions ]] || h_pro=$(cd $proj && find . -type f ! -name .DS_Store -print0 | sort -z | xargs -0 stat -f '%N %z %m' | shasum -a 256 | cut -c1-16)
-now=$(date +%s)
-cur=$(for f in $cc/*.jsonl(N); do stat -f '%N %z %m' $f; done)
+h_mem=$(cat /dev/null $cc/memory/*.md(N) | sha256 | cut -c1-16)
+[[ $2 == --sessions ]] || h_pro=$(cd $proj && find . -type f ! -name .DS_Store -print0 | sort -z | while IFS= read -r -d '' f; do fline $f; done | sha256 | cut -c1-16)
+now=$EPOCHSECONDS
+cur=$(for f in $cc/*.jsonl(N); do fline $f; done)
 
 # Sessions new or changed since the last --save, excluding active ones
 changed=()
@@ -72,7 +78,8 @@ if (( ${#changed} )); then
   changes=$((changes+1))
 fi
 (( ${#active} )) && { echo "· Active sessions (left for next time):"; printf '    %s\n' ${active:t} }
-days=$(( (now - $(date -j -f '%Y-%m-%d %H:%M' "$date" +%s)) / 86400 ))
+strftime -r -s last_ts '%Y-%m-%d %H:%M' "$date"
+days=$(( (now - last_ts) / 86400 ))
 echo "Days since the last dreaming: $days"
 if (( ${#changed} )); then echo "→ Sessions to consolidate: dream ONLY those ${#changed}."; exit 10
 elif (( changes > 0 || days >= 30 )); then echo "→ No new sessions; minor changes. It can wait."; exit 0

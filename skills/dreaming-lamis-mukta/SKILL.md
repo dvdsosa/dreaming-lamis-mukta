@@ -12,7 +12,7 @@ description: >-
   in Spanish: «revisa el dreaming», «revisa el sueño», «vamos a revisar el sueño», «¿qué ha soñado?»,
   «haz un dreaming», «consolida mis memorias». Not for the Managed Agents dreams API, which runs on
   the Claude Platform.
-version: 6
+version: 7
 ---
 
 # dreaming-lamis-mukta
@@ -107,20 +107,27 @@ If nothing is pending, say so in one line, with the date of the last dreaming ru
 
 `~/.claude/dreaming/proposals/cross-project-<date>.md` is created once a week. It is reviewed as part of Mode 1. Never apply it on your own. To run it now: `~/.claude/dreaming/dreaming-nightly.sh --weekly`.
 
-## Mode 3 — Nightly dreaming (macOS)
+## Mode 3 — Nightly dreaming (macOS, Linux, WSL)
 
-**Install or update:** `zsh <this-skill>/scripts/install.sh --mode <mode> [--hour 3]`
+**Requirements:** `zsh`, `python3` and `claude` on the PATH. On Linux and WSL, zsh is often missing: the user installs it (`sudo apt install zsh`; it asks for a password, so do not run it yourself). On Linux and WSL a systemd user session is also needed; on WSL, systemd is enabled with `[boot]` `systemd=true` in `/etc/wsl.conf`.
+
+**Install or update:** `zsh <this-skill>/scripts/install.sh --mode <mode> [--hour 3] [--wsl-task]`
 - **The mode is required.** Before installing, ask the user which one they want with AskUserQuestion. Explain the three modes simply and recommend `intermediate`.
-- To change the mode, run `install.sh` again with another `--mode`.
-- It copies the scripts to `~/.claude/dreaming/` and creates the launchd job `com.<user>.dreaming-nightly`.
+- **On WSL, also ask about `--wsl-task`** in the same AskUserQuestion. WSL is off when nothing uses it, so without the task the run usually happens the next time the user opens WSL. With it, a Windows Task Scheduler task starts WSL at the scheduled hour. Recommend it if the computer stays on at night.
+- To change the mode, the hour or the WSL task, run `install.sh` again with only what changes; the rest keeps its previous value.
+- It copies the scripts to `~/.claude/dreaming/` and writes `config` (mode and hour). Then it schedules the job:
+  - **macOS:** the launchd job `com.<user>.dreaming-nightly`.
+  - **Linux and WSL:** the systemd user timer `dreaming-nightly.timer` (`~/.config/systemd/user/`), with lingering enabled so a run is not stopped when the last terminal closes. If `loginctl enable-linger` fails, tell the user to run `sudo loginctl enable-linger $USER`.
+  - **WSL with `--wsl-task`:** also the Windows task «Claude Code dreaming (WSL)», which runs the job through `wsl.exe` without opening a window.
 - Installing starts nothing. The first dreaming run happens at the scheduled time.
 
 **When it runs:**
 - every night at the scheduled hour;
-- on wake, if the Mac was asleep;
-- at login, if the Mac was off.
+- macOS: on wake, if the Mac was asleep, and at login, if it was off;
+- Linux: at the next start-up, if the computer was off (`Persistent=true`);
+- WSL: when WSL next starts, if it was off; with `--wsl-task`, Windows also starts WSL at the scheduled hour, or as soon as Windows is on after a missed start.
 
-It runs only when the last run is older than the last scheduled time, so it never repeats a run.
+It runs only when the last run is older than the last scheduled time, so it never repeats a run. Only one run happens at a time (a lock in `~/.claude/dreaming/nightly.lock`).
 
 **What it does for each project with new or changed sessions:**
 1. Skips active sessions (modified in the last hour) and temporary folders.
@@ -131,7 +138,7 @@ It runs only when the last run is older than the last scheduled time, so it neve
    - it only accepts plain file names inside `memory/`;
    - in `intermediate` mode, it never overwrites an existing memory;
    - if the memory changed while Claude was working, it applies nothing.
-5. Marks those sessions as consolidated and sends a macOS notification.
+5. Marks those sessions as consolidated and sends a desktop notification (macOS, or Linux with `notify-send`).
 6. Once a week, at the end, it runs the cross-project review.
 
 Two edge cases:
@@ -140,10 +147,11 @@ Two edge cases:
 
 **Other commands:**
 - **Free check:** run `~/.claude/dreaming/dreaming-nightly.sh --dry-run`, then read `~/.claude/dreaming/logs/<year-month>.log`.
+- **Is it scheduled?** macOS: `launchctl print gui/$(id -u)/com.$USER.dreaming-nightly`. Linux and WSL: `systemctl --user list-timers dreaming-nightly.timer`. WSL task: `powershell.exe -NoProfile -Command "Get-ScheduledTask -TaskName 'Claude Code dreaming (WSL)' | Get-ScheduledTaskInfo"`.
 - **Run now:** add `--force`. For a single project: `ONLY=<part-of-the-path> ~/.claude/dreaming/dreaming-nightly.sh --force`.
 - **Mark a project as pending from scratch:** delete `~/.claude/dreaming/<key>.sessions`. Prefix it with `./`, because the key starts with `-`. If the project also has little text, create `<key>.force`.
 - **Wake the Mac for the job** (optional; the user runs it, because it asks for a password): `sudo pmset repeat wakeorpoweron MTWRFSU 02:55:00`.
-- **Uninstall:** `zsh <this-skill>/scripts/install.sh --uninstall`.
+- **Uninstall:** `zsh <this-skill>/scripts/install.sh --uninstall`. It removes the launchd job, or the systemd timer and, on WSL, the Windows task.
 
 ## Files
 
@@ -154,10 +162,10 @@ Two edge cases:
 | `scripts/dreaming-nightly.sh` | The nightly process and the weekly review. Options: `--dry-run`, `--force`, `--init`, `--weekly`, `ONLY=`, `DREAM_MODEL=`. |
 | `scripts/dreaming-apply.py` | Applies the proposal according to the mode, with a backup and manifest first, and notes in the proposal what was applied and what is pending. |
 | `scripts/dreaming-undo.sh` | Undoes an applied run by restoring its backup, after verifying its `MANIFEST.sha256`. |
-| `scripts/install.sh` | Installs or removes the launchd job and sets the mode. |
+| `scripts/install.sh` | Installs or removes the nightly job (launchd, systemd timer, Windows task on WSL) and sets the mode and hour. |
 
 State lives in `~/.claude/dreaming/`:
-- `config`: the chosen mode;
+- `config`: the chosen mode, hour and (on WSL) whether the Windows task is installed;
 - `backups/`: the backups;
 - `<key>.state` and `<key>.sessions`: each project's state;
 - `proposals/` (with `reviewed/`), `logs/` and `work/`;
