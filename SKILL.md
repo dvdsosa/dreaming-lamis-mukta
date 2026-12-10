@@ -1,7 +1,7 @@
 ---
 name: dreaming-lamis-mukta
-description: Consolida («dreaming») las memorias de Claude Code a partir de las conversaciones, siguiendo la idea de memoria y dreaming que presentó Lamis Mukta (Anthropic) en AI Native DevCon. Tiene tres modos. (1) Revisar y aplicar, con aprobación, las propuestas que deja la tarea nocturna. (2) Hacer un dreaming manual de un proyecto. (3) Instalar, comprobar, cambiar de modo (revisar / intermedio / automatico) o desactivar el dreaming nocturno incremental, que cada noche procesa solo las sesiones nuevas o cambiadas. Siempre con copia de seguridad y opción de deshacer, ocultando secretos, y con un repaso semanal entre proyectos que solo propone. Úsala cuando se pida «haz un dreaming», «consolida mis memorias», «revisa la propuesta de dreaming», «¿hace falta dreaming?», «instala/desactiva el dreaming nocturno» o «marca este proyecto como pendiente». Also use for English requests like "run a memory dreaming", "consolidate my Claude Code memories", "review the dreaming proposal" or "set up nightly dreaming". No sirve para la API de dreams de Managed Agents, que va por la plataforma de Claude.
-version: 3
+description: Consolida («dreaming») las memorias de Claude Code a partir de las conversaciones, siguiendo la idea de memoria y dreaming que presentó Lamis Mukta (Anthropic) en AI Native DevCon. Tiene tres modos. (1) Revisar y aplicar, con aprobación, las propuestas que deja la tarea nocturna. (2) Hacer un dreaming manual de un proyecto. (3) Instalar, comprobar, cambiar de modo (revisar / intermedio / automatico) o desactivar el dreaming nocturno incremental, que cada noche procesa solo las sesiones nuevas o cambiadas. Siempre con copia de seguridad y opción de deshacer, ocultando secretos, y con un repaso semanal entre proyectos que solo propone. Úsala SIEMPRE que se diga «revisa el dreaming», «revisa el sueño», «vamos a revisar el sueño», «vamos a revisar el dreaming», «¿qué ha soñado?», «qué hay del dreaming», «haz un dreaming», «consolida mis memorias», «¿hace falta dreaming?», «instala/desactiva el dreaming nocturno», «cambia el modo del dreaming» o «marca este proyecto como pendiente». Also use for English requests like "review the dreaming", "review the dream", "run a memory dreaming", "consolidate my Claude Code memories" or "set up nightly dreaming". No sirve para la API de dreams de Managed Agents, que va por la plataforma de Claude.
+version: 4
 ---
 
 # dreaming-lamis-mukta
@@ -44,17 +44,26 @@ metadata:
 
 `MEMORY.md` tiene una línea por memoria (`- [Título](archivo.md) — gancho`), sin frontmatter.
 
-## Modo 1 — Revisar una propuesta nocturna
+## Modo 1 — «Revisa el dreaming» / «revisa el sueño»
 
-Cada propuesta termina con una sección «Resultado (modo …)». Esa sección dice qué se **aplicó ya**, en qué copia se guardó la memoria anterior y qué queda **pendiente de revisión**. Revisa solo lo pendiente. Si el usuario no quiere algo de lo ya aplicado, haz una de dos cosas:
-- quítalo a mano;
-- o, si quiere volver atrás del todo, ejecuta `~/.claude/dreaming/dreaming-undo.sh <copia>`. Restaura la memoria y guarda el estado actual en `<copia>.antes-de-deshacer`.
+Es la orden principal y la que el usuario recordará. No hay que pedirle que distinga entre la propuesta del proyecto y el repaso semanal: busca **todo lo pendiente** y revísalo en una sola conversación.
 
-1. Busca la propuesta del proyecto actual en `~/.claude/dreaming/propuestas/<clave>-<fecha>.md`. La clave es la ruta del proyecto en NFC, con cada carácter no alfanumérico cambiado por `-`.
-2. Lee la memoria actual del proyecto y la propuesta. Comprueba que cada cambio tiene su evidencia y no contradice algo más reciente.
-3. Presenta los cambios numerados, breves, con tu recomendación cuando dudes de alguno.
-4. Cuando el usuario apruebe, haz la copia de seguridad y aplica **solo** lo aprobado, actualizando también `MEMORY.md`.
-5. Mueve la propuesta revisada a `~/.claude/dreaming/propuestas/revisadas/`.
+**Paso 0. Qué hay pendiente.** Son pendientes los archivos de `~/.claude/dreaming/propuestas/` (no los de `revisadas/`):
+- la propuesta del **proyecto actual**: `<clave>-<fecha>.md`. La clave es la ruta del proyecto en NFC, con cada carácter no alfanumérico cambiado por `-`;
+- el **repaso semanal**: `transversal-<fecha>.md`;
+- las propuestas de **otros proyectos**: solo menciónalas («también hay sueño pendiente en X e Y; se revisan abriendo Claude allí»), porque su memoria se revisa mejor desde su propio proyecto.
+
+Si no hay nada pendiente, dilo en una línea con la fecha del último dreaming (de `logs/`).
+
+**Paso 1. Lo que ya se aplicó solo.** Cada propuesta de proyecto termina con «Resultado (modo …)», que dice qué se **aplicó ya** y en qué copia se guardó la memoria anterior. Resúmelo en 1-3 líneas y pregunta si algo no le convence. Para quitar algo, edítalo a mano. Para volver atrás del todo: `~/.claude/dreaming/dreaming-undo.sh <copia>`, que verifica la copia, restaura y guarda el estado actual en `<copia>.antes-de-deshacer`.
+
+**Paso 2. Lo pendiente, punto por punto.** Lee la memoria actual y la propuesta, y comprueba que cada cambio tiene su evidencia y no contradice algo más reciente. Pregunta en bloques pequeños, en lenguaje sencillo y con tu recomendación. Por ejemplo: «En models y John Hernández pone que no quieres la coautoría de Claude en los commits. ¿La hago regla global? (Recomiendo sí.)». Usa AskUserQuestion cuando las opciones estén claras.
+
+**Paso 3. Aplicar solo lo aprobado**, con copia previa de cada archivo que se toque:
+- memorias del proyecto actual: copia de `memory/` en `~/.claude/dreaming/backup-<proyecto>-memory-<fecha>/`, aplicar y actualizar `MEMORY.md`;
+- puntos del repaso semanal: según el caso, una instrucción global en `~/.claude/CLAUDE.md` o `AGENTS.md`, o una memoria de otro proyecto. Copia ese archivo antes de tocarlo.
+
+**Paso 4. Cerrar.** Mueve cada propuesta revisada a `~/.claude/dreaming/propuestas/revisadas/`, aunque se haya rechazado todo, y resume en 2-3 líneas qué cambió.
 
 ## Modo 2 — Dreaming manual de un proyecto
 
@@ -66,13 +75,9 @@ Cada propuesta termina con una sección «Resultado (modo …)». Esa sección d
 4. Une los resultados en una propuesta (crear, actualizar, borrar o fusionar, con su evidencia) y preséntala.
 5. Cuando el usuario apruebe, haz la copia de seguridad, aplica los cambios y ejecuta `dreaming-check.sh <carpeta-proyecto> --save`.
 
-## Revisar el repaso transversal semanal
+## El repaso semanal
 
-`~/.claude/dreaming/propuestas/transversal-<fecha>.md` se crea una vez por semana. Preséntalo apartado por apartado. Si el usuario aprueba algo, aplícalo donde corresponda, con copia previa del archivo:
-- una instrucción global en `~/.claude/CLAUDE.md` o `AGENTS.md`;
-- una memoria en el proyecto que toque.
-
-Nunca lo apliques por tu cuenta. Para lanzarlo ya: `~/.claude/dreaming/dreaming-nightly.sh --semanal`.
+`~/.claude/dreaming/propuestas/transversal-<fecha>.md` se crea una vez por semana y se revisa dentro de «revisa el dreaming» (Modo 1). Nunca lo apliques por tu cuenta. Para lanzarlo ya: `~/.claude/dreaming/dreaming-nightly.sh --semanal`.
 
 ## Modo 3 — Dreaming nocturno (macOS)
 

@@ -12,7 +12,7 @@ It is inspired by the memory and dreaming talk that Lamis Mukta (Anthropic) gave
 
 ## What it does
 
-- **Review a proposal:** reads the nightly proposal and applies only the changes you approve, after backing up `memory/`.
+- **"Revisa el dreaming" / "revisa el sueño"** ("review the dreaming"): one phrase to review everything that is pending. That covers the current project's proposal and the weekly review. Claude asks you point by point and applies only what you approve, after a backup.
 - **Manual dreaming:** Sonnet subagents read the new session text and audit the memory against the project files, then produce a proposal with evidence.
 - **Nightly dreaming (macOS):** a `launchd` job runs at 03:00, or on wake or login if that time was missed.
   - It runs `claude -p` **read-only** (no Write, Edit or Bash) on each project that has new sessions.
