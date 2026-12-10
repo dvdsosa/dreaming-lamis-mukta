@@ -6,7 +6,7 @@ A Claude Code skill that consolidates ("dreams") Claude Code's auto-memory from 
 - `intermedio` (intermediate): only new memories based on what you said or decided are applied;
 - `automatico` (automatic): everything is applied.
 
-There is always a backup first, and one command to undo.
+There is always a backup first, verified with a SHA-256 manifest, and one command to undo. Passwords, API keys and tokens in your conversations are masked before Claude reads them. Once a week, a cross-project review looks for preferences repeated across projects, contradictions and duplicates. That review only proposes; nothing is applied.
 
 It is inspired by the memory and dreaming talk that Lamis Mukta (Anthropic) gave at AI Native DevCon. Anthropic's Managed Agents API offers dreaming in the cloud: `POST /v1/dreams` takes a memory store and 1–100 sessions. This skill does the same locally for Claude Code, and it is **incremental**: each night it reads only the sessions that are new or have grown, and only the part of each one that has not been consolidated yet.
 
@@ -32,4 +32,4 @@ The skill and the proposals are written in Spanish.
 
 ---
 
-**ES —** Skill de Claude Code que consolida («dreaming») las memorias automáticas a partir de las conversaciones. Tú eliges el modo: revisar, intermedio o automático, siempre con copia de seguridad y opción de deshacer. Se inspira en la charla de Lamis Mukta (Anthropic) en AI Native DevCon. Las instrucciones completas están en [SKILL.md](SKILL.md).
+**ES —** Skill de Claude Code que consolida («dreaming») las memorias automáticas a partir de las conversaciones. Tú eliges el modo: revisar, intermedio o automático, siempre con copia de seguridad verificada y opción de deshacer. Oculta los secretos y hace un repaso semanal entre proyectos que solo propone. Se inspira en la charla de Lamis Mukta (Anthropic) en AI Native DevCon. Las instrucciones completas están en [SKILL.md](SKILL.md).

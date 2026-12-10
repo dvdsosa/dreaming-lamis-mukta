@@ -2,11 +2,29 @@
 """Extrae el texto conversacional de una transcripción de Claude Code (.jsonl).
 
 Uso: dreaming-extract.py <sesion.jsonl> <offset-bytes> <salida.md>
-Solo lee desde <offset-bytes> (lo ya consolidado se salta). Conserva lo que dijo el
+Solo lee desde <offset-bytes> (lo ya consolidado se salta). Oculta contraseñas, claves y tokens. Conserva lo que dijo el
 usuario, el texto de las respuestas y los archivos escritos o editados; descarta
 razonamiento interno, resultados de herramientas y metadatos.
 """
-import json, sys
+import json, re, sys
+
+# Secretos que no deben acabar en propuestas ni registros: se sustituyen por [SECRETO-OCULTO]
+SECRETOS = [
+    r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----',
+    r'\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}',            # Anthropic / OpenAI
+    r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}',   # GitHub
+    r'\bgithub_pat_[A-Za-z0-9_]{30,}',
+    r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b',                # AWS
+    r'\bxox[abprs]-[A-Za-z0-9-]{10,}',                # Slack
+    r'\bAIza[0-9A-Za-z_-]{35}\b',                    # Google
+    r'\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}',  # JWT
+    r'(?i:\bbearer)\s+[A-Za-z0-9._~+/=-]{20,}',
+    r'(?i:\b(?:password|passwd|contraseña|api[_-]?key|secret|token)\b)\s*[:=]\s*["\']?[^\s"\']{6,}',
+]
+SECRETOS_RE = re.compile('|'.join(f'(?:{x})' for x in SECRETOS), re.S)
+
+def ocultar(t):
+    return SECRETOS_RE.sub('[SECRETO-OCULTO]', t)
 
 src, offset, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 MAX_USER, MAX_ASSIST = 4000, 2500
@@ -28,7 +46,7 @@ with open(src, 'rb') as fh:
         for b in blocks:
             t = b.get('type')
             if t == 'text':
-                txt = (b.get('text') or '').strip()
+                txt = ocultar((b.get('text') or '').strip())
                 if not txt or txt.startswith('<system-reminder>') or txt.startswith('<local-command'):
                     continue
                 if o['type'] == 'user':

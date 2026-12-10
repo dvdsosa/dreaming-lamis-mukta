@@ -9,7 +9,11 @@
 #      en ~/.claude/dreaming/propuestas/ — NUNCA se tocan las memorias
 #   4. marca esas sesiones como consolidadas (dreaming-check.sh --save)
 # Opciones: --force (ejecuta aunque ya se haya hecho hoy), --dry-run (solo dice qué haría),
-#           --init (registra el estado actual de todos los proyectos sin procesar nada).
+#           --init (registra el estado actual de todos los proyectos sin procesar nada),
+#           --semanal (solo el repaso transversal entre proyectos, ya).
+# Una vez por semana, al final, hace un repaso transversal de TODAS las memorias
+# (patrones repetidos, contradicciones entre proyectos, candidatos a instrucciones
+# globales). Ese repaso SOLO propone: nunca se aplica solo, sea cual sea el modo.
 setopt null_glob
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 D=~/.claude/dreaming
@@ -42,9 +46,13 @@ echo "Modo: $MODO"
 
 fecha=$(date +%Y-%m-%d)
 nuevas=()
+memdirs=()
 for cc in ~/.claude/projects/*(/); do
   key=${cc:t}
   [[ $key == *claude-tmp* || $key == *-claude-dreaming* || $key == -private-* || $key == -tmp-* ]] && continue
+  mds=($cc/memory/*.md(N))
+  (( ${#mds} )) && memdirs+=($cc/memory)
+  [[ $1 == --semanal ]] && continue
   js=($cc/*.jsonl(om))
   (( ${#js} )) || continue
   # Carpeta real del proyecto: el primer cwd de sus sesiones cuya clave coincide con la carpeta
@@ -131,7 +139,43 @@ REGLAS
   fi
 done
 
-[[ $1 == --dry-run || $1 == --init || -n $ONLY ]] || touch $stamp
+# ── Repaso transversal semanal (solo propone) ──
+sem=$D/last-weekly
+if [[ $1 != --dry-run && $1 != --init && -z $ONLY ]] && (( ${#memdirs} >= 2 )) && \
+   { [[ $1 == --semanal || ! -f $sem ]] || (( $(date +%s) - $(stat -f %m $sem) >= 6*86400 + 43200 )) }; then
+  tw=$D/work/transversal/$fecha; rm -rf $tw; mkdir -p $tw
+  for g in ~/.claude/CLAUDE.md ~/.claude/AGENTS.md; do [[ -f $g ]] && cp $g $tw/global-${g:t}; done
+  outt=$D/propuestas/transversal-$fecha.md
+  echo "· Repaso transversal: ${#memdirs} carpetas de memoria → Claude"
+  promptt="Eres el repaso SEMANAL transversal de las memorias de Claude Code de todos los proyectos de esta persona.
+
+ENTRADAS (solo lectura)
+- Carpetas de memoria, una por proyecto (el nombre de la carpeta padre es la ruta del proyecto con '-' en lugar de '/'):
+$(printf '  %s\n' $memdirs)
+- Instrucciones globales actuales (si existen): $tw/global-CLAUDE.md y $tw/global-AGENTS.md
+
+TAREA
+Si hay mucho que leer, reparte las carpetas entre subagentes (Agent, model \"sonnet\", effort \"medium\"). Busca SOLO lo que se ve al mirar varios proyectos a la vez:
+1. Preferencias o correcciones sobre cómo trabajar que se repiten en 2 o más proyectos → candidatas a instrucción global (CLAUDE.md o AGENTS.md), si no están ya.
+2. Contradicciones entre proyectos (el mismo hecho con valores distintos: fechas, estados, nombres) → cuál parece más reciente y por qué.
+3. Hechos de un proyecto que otro proyecto necesita saber → enlace o memoria sugerida.
+4. Memorias duplicadas en varios proyectos.
+Exige evidencia: cada punto cita al menos 2 memorias (proyecto/archivo). Nada que se vea mirando un solo proyecto.
+
+RESPUESTA FINAL: solo el informe, en el idioma de las memorias, empezando exactamente por «# Revisión transversal de memorias». Resumen de 3 líneas y luego los puntos numerados por apartado, cada uno con su evidencia y el cambio propuesto (texto exacto). Si no hay nada, dilo. No escribas ni modifiques ningún archivo."
+  claude -p "$promptt" --model sonnet --permission-mode dontAsk --no-session-persistence \
+    --add-dir $memdirs $tw \
+    --allowedTools Read Glob Grep Agent --disallowedTools Write Edit NotebookEdit Bash \
+    < /dev/null > $D/logs/transversal-$fecha.out 2>&1
+  if (( $? == 0 )) && grep -q '^# Revisión transversal de memorias' $D/logs/transversal-$fecha.out; then
+    sed -n '/^# Revisión transversal de memorias/,$p' $D/logs/transversal-$fecha.out > $outt
+    touch $sem; nuevas+=(transversal); echo "  propuesta: $outt"
+  else
+    echo "  ERROR: no se generó el repaso transversal; ver $D/logs/transversal-$fecha.out"
+  fi
+fi
+
+[[ $1 == --dry-run || $1 == --init || $1 == --semanal || -n $ONLY ]] || touch $stamp
 if (( ${#nuevas} )); then
   osascript -e "display notification \"Modo $MODO. Propuestas para: ${(j:, :)nuevas}\" with title \"Dreaming nocturno\" sound name \"default\"" 2>/dev/null
 fi

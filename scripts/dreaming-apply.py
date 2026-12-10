@@ -41,6 +41,15 @@ def aplicable(c):
     return (c['accion'] == 'crear' and c.get('origen') == 'usuario'
             and not os.path.exists(os.path.join(mem, c['archivo'])) and c.get('contenido', '').startswith('---'))
 
+def escribir_manifiesto(d):
+    """MANIFEST.sha256: huella de cada archivo de la copia, para verificarla al deshacer."""
+    import hashlib
+    with open(os.path.join(d, 'MANIFEST.sha256'), 'w', encoding='utf-8') as m:
+        for n in sorted(os.listdir(d)):
+            p = os.path.join(d, n)
+            if n != 'MANIFEST.sha256' and os.path.isfile(p):
+                m.write(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()}  {n}\n")
+
 aplicar = [c for c in cambios if aplicable(c)]
 pendientes = [c for c in cambios if c not in aplicar]
 
@@ -49,6 +58,7 @@ if aplicar:
         shutil.copytree(mem, copia, dirs_exist_ok=True)
     else:
         os.makedirs(copia, exist_ok=True)  # copia vacía: deshacer = volver a «sin memoria»
+    escribir_manifiesto(copia)
     os.makedirs(mem, exist_ok=True)
     lineas = open(indice, encoding='utf-8').read().splitlines() if os.path.exists(indice) else []
 

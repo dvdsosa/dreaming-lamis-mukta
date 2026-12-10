@@ -1,7 +1,7 @@
 ---
 name: dreaming-lamis-mukta
-description: Consolida («dreaming») las memorias de Claude Code a partir de las conversaciones, siguiendo la idea de memoria y dreaming que presentó Lamis Mukta (Anthropic) en AI Native DevCon. Tiene tres modos. (1) Revisar y aplicar, con aprobación, las propuestas que deja la tarea nocturna. (2) Hacer un dreaming manual de un proyecto. (3) Instalar, comprobar, cambiar de modo (revisar / intermedio / automatico) o desactivar el dreaming nocturno incremental, que cada noche procesa solo las sesiones nuevas o cambiadas. Siempre con copia de seguridad y opción de deshacer. Úsala cuando se pida «haz un dreaming», «consolida mis memorias», «revisa la propuesta de dreaming», «¿hace falta dreaming?», «instala/desactiva el dreaming nocturno» o «marca este proyecto como pendiente». Also use for English requests like "run a memory dreaming", "consolidate my Claude Code memories", "review the dreaming proposal" or "set up nightly dreaming". No sirve para la API de dreams de Managed Agents, que va por la plataforma de Claude.
-version: 2
+description: Consolida («dreaming») las memorias de Claude Code a partir de las conversaciones, siguiendo la idea de memoria y dreaming que presentó Lamis Mukta (Anthropic) en AI Native DevCon. Tiene tres modos. (1) Revisar y aplicar, con aprobación, las propuestas que deja la tarea nocturna. (2) Hacer un dreaming manual de un proyecto. (3) Instalar, comprobar, cambiar de modo (revisar / intermedio / automatico) o desactivar el dreaming nocturno incremental, que cada noche procesa solo las sesiones nuevas o cambiadas. Siempre con copia de seguridad y opción de deshacer, ocultando secretos, y con un repaso semanal entre proyectos que solo propone. Úsala cuando se pida «haz un dreaming», «consolida mis memorias», «revisa la propuesta de dreaming», «¿hace falta dreaming?», «instala/desactiva el dreaming nocturno» o «marca este proyecto como pendiente». Also use for English requests like "run a memory dreaming", "consolidate my Claude Code memories", "review the dreaming proposal" or "set up nightly dreaming". No sirve para la API de dreams de Managed Agents, que va por la plataforma de Claude.
+version: 3
 ---
 
 # dreaming-lamis-mukta
@@ -15,7 +15,9 @@ El «dreaming», tal como lo presentó Lamis Mukta (Anthropic) en AI Native DevC
   - `revisar`: todo es una propuesta y nada cambia sin aprobación;
   - `intermedio`: aplica solo memorias nuevas basadas en lo que el usuario dijo o decidió; las correcciones, borrados, fusiones y recomendaciones de Claude esperan revisión;
   - `automatico`: lo aplica todo.
-  - Siempre hay copia de seguridad previa y se puede deshacer.
+  - Siempre hay copia de seguridad previa, verificada con un manifiesto SHA-256, y se puede deshacer.
+- **Oculta secretos.** Contraseñas, claves de API y tokens de las conversaciones se sustituyen por `[SECRETO-OCULTO]` antes de que Claude los lea. Así nunca acaban en propuestas, registros ni memorias.
+- **Hace un repaso semanal entre proyectos.** Busca preferencias repetidas en varios proyectos (candidatas a instrucción global), contradicciones entre proyectos, hechos que otro proyecto necesita y duplicados. **Solo propone**, sea cual sea el modo.
 
 ## Reglas que no se saltan
 
@@ -64,6 +66,14 @@ Cada propuesta termina con una sección «Resultado (modo …)». Esa sección d
 4. Une los resultados en una propuesta (crear, actualizar, borrar o fusionar, con su evidencia) y preséntala.
 5. Cuando el usuario apruebe, haz la copia de seguridad, aplica los cambios y ejecuta `dreaming-check.sh <carpeta-proyecto> --save`.
 
+## Revisar el repaso transversal semanal
+
+`~/.claude/dreaming/propuestas/transversal-<fecha>.md` se crea una vez por semana. Preséntalo apartado por apartado. Si el usuario aprueba algo, aplícalo donde corresponda, con copia previa del archivo:
+- una instrucción global en `~/.claude/CLAUDE.md` o `AGENTS.md`;
+- una memoria en el proyecto que toque.
+
+Nunca lo apliques por tu cuenta. Para lanzarlo ya: `~/.claude/dreaming/dreaming-nightly.sh --semanal`.
+
 ## Modo 3 — Dreaming nocturno (macOS)
 
 - **Instalar o actualizar:** `zsh <esta-skill>/scripts/install.sh --mode <modo> [--hour 3]`.
@@ -83,8 +93,10 @@ Cada propuesta termina con una sección «Resultado (modo …)». Esa sección d
   4. `dreaming-apply.py` aplica lo que permite el modo:
      - hace copia previa;
      - solo admite nombres de archivo simples dentro de `memory/`;
-     - en `intermedio`, nunca sobrescribe una memoria existente.
+     - en `intermedio`, nunca sobrescribe una memoria existente;
+     - si la memoria cambió mientras Claude trabajaba, no aplica nada.
   5. Marca esas sesiones como consolidadas y avisa con una notificación de macOS.
+  6. Una vez por semana, al final, hace el repaso transversal de todas las memorias.
   - Si algo falla, las sesiones quedan pendientes para la noche siguiente.
   - Si hay muy poco texto nuevo (menos de 1.500 caracteres), lo marca sin llamar a Claude, salvo que exista `~/.claude/dreaming/<clave>.force`.
 - **Comprobar sin coste:** `~/.claude/dreaming/dreaming-nightly.sh --dry-run`, y después mira `~/.claude/dreaming/logs/<año-mes>.log`.
@@ -98,10 +110,10 @@ Cada propuesta termina con una sección «Resultado (modo …)». Esa sección d
 | Archivo | Qué hace |
 |---|---|
 | `scripts/dreaming-check.sh` | Huellas de memoria, sesiones y proyecto. Modos: informe, `--sessions`, `--save`. |
-| `scripts/dreaming-extract.py` | Pasa una transcripción `.jsonl` a texto legible desde un byte dado, troceado. |
-| `scripts/dreaming-nightly.sh` | El proceso nocturno. Opciones: `--dry-run`, `--force`, `--init`, `ONLY=`. |
+| `scripts/dreaming-extract.py` | Pasa una transcripción `.jsonl` a texto legible desde un byte dado, troceado y con los secretos ocultos. |
+| `scripts/dreaming-nightly.sh` | El proceso nocturno y el repaso semanal. Opciones: `--dry-run`, `--force`, `--init`, `--semanal`, `ONLY=`. |
 | `scripts/dreaming-apply.py` | Aplica la propuesta según el modo, con copia previa, y anota en ella qué se aplicó y qué queda pendiente. |
-| `scripts/dreaming-undo.sh` | Deshace un dreaming aplicado restaurando su copia. |
+| `scripts/dreaming-undo.sh` | Deshace un dreaming aplicado restaurando su copia; antes la verifica con su `MANIFEST.sha256`. |
 | `scripts/install.sh` | Instala o desinstala la tarea de launchd y fija el modo. |
 
 Estado en `~/.claude/dreaming/`:
@@ -109,4 +121,4 @@ Estado en `~/.claude/dreaming/`:
 - `backups/`: las copias de seguridad;
 - `<clave>.state` y `<clave>.sessions`: el estado de cada proyecto;
 - `propuestas/`, `logs/`, `work/`;
-- `last-nightly`: cuándo fue la última ejecución.
+- `last-nightly` y `last-weekly`: cuándo fueron las últimas ejecuciones.
