@@ -89,7 +89,7 @@ The installer starts nothing right away; the first run is at the scheduled time.
 |---|---|---|---|
 | macOS | launchd | on wake or at login | macOS 27.2 (Apple Silicon): nightly runs with Claude |
 | Linux | systemd user timer (with lingering) | at the next start-up | Ubuntu 24.04.5 LTS, systemd 255: install, timer and a real run with Claude |
-| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on | Windows 11 (build 26300), WSL 2.7.11 (kernel 6.18.33), Ubuntu 24.04.4 LTS: install, timer and a real run with Claude. The `--wsl-task` Windows task is installed but has not fired yet. |
+| WSL | systemd user timer, plus an optional Windows Task Scheduler task (`--wsl-task`) | when WSL next starts; with the task, as soon as Windows is on | Windows 11 (build 26300), WSL 2.7.11 (kernel 6.18.33), Ubuntu 24.04.4 LTS: install, timer, a real run with Claude, and the `--wsl-task` Windows task (started from Task Scheduler, it woke WSL and ran the job; result 0). |
 
 All three ran with zsh 5.9 and Python 3.12 or later, in December 2026.
 
