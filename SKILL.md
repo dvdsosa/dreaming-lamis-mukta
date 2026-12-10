@@ -19,6 +19,16 @@ El «dreaming», tal como lo presentó Lamis Mukta (Anthropic) en AI Native DevC
 - **Oculta secretos.** Contraseñas, claves de API y tokens de las conversaciones se sustituyen por `[SECRETO-OCULTO]` antes de que Claude los lea. Así nunca acaban en propuestas, registros ni memorias.
 - **Hace un repaso semanal entre proyectos.** Busca preferencias repetidas en varios proyectos (candidatas a instrucción global), contradicciones entre proyectos, hechos que otro proyecto necesita y duplicados. **Solo propone**, sea cual sea el modo.
 
+## Referencias
+
+- **Charla de origen:** Lamis Mukta (Anthropic), *Learning while you sleep: Beyond memory to dreaming*, AI Native DevCon, junio de 2026. https://www.youtube.com/watch?v=tTcxVv8HHNw
+  - [18:11 · The dreaming paradigm](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1091s)
+  - [21:54 · Designing dreaming workflows](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1314s)
+- **Documentación oficial de dreams (Claude Managed Agents, research preview):** https://platform.claude.com/docs/en/managed-agents/dreams (en español: https://platform.claude.com/docs/es/managed-agents/dreams). Un dream toma un memory store y entre 1 y 100 sesiones y crea un memory store **nuevo**; el de entrada no se modifica. Es asíncrono y requiere las cabeceras beta `managed-agents-2026-04-01` y `dreaming-2026-04-21`.
+- **Anuncio:** https://claude.com/changelog/managed-agents-dreaming-preview y https://claude.com/blog/new-in-claude-managed-agents
+
+La API de dreams es para agentes creados con Claude Managed Agents en la plataforma de Claude, no para Claude Code. Esta skill traslada la idea a las memorias locales de Claude Code.
+
 ## Reglas que no se saltan
 
 1. **Las memorias solo cambian dentro de lo que permite el modo configurado** (`MODO=` en `~/.claude/dreaming/config`) o con la aprobación explícita del usuario. Antes de aplicar nada, se hace una copia de seguridad de `memory/`:
