@@ -6,6 +6,10 @@ It is inspired by Lamis Mukta's talk *[Learning while you sleep: Beyond memory t
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+![Animated demo: at 03:00 the nightly job reads three new sessions, applies two new memories and leaves two changes for review; next morning, "review the dreaming" walks through them and updates the memory folder](docs/images/demo.gif)
+
+<sub>Illustration with made-up example data.</sub>
+
 ---
 
 ## Why
@@ -17,6 +21,12 @@ Claude Code saves memories per project (`~/.claude/projects/<project>/memory/`) 
 - the same fact lives in three projects, with two different values.
 
 Dreaming is the fix the talk proposes: an offline pass that rereads sessions and memory together and produces a better memory.
+
+## How it works
+
+![Diagram: while you sleep, new conversation text is extracted, Claude reads it read-only and writes a proposal, and your mode decides what is applied; next morning, "review the dreaming" handles the rest. A weekly review looks across all projects, and every change is backed up first.](docs/images/how-it-works.png)
+
+The talk explains the idea behind each step: see [The dreaming paradigm (18:11)](https://www.youtube.com/watch?v=tTcxVv8HHNw&t=1091s).
 
 ## What it does
 

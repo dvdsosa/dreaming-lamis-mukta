@@ -1,0 +1,86 @@
+% How dreaming-lamis-mukta works. Build:
+%   pdflatex how-it-works.tex && pdftoppm -png -r 150 -singlefile how-it-works.pdf images/how-it-works
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[sfdefault]{FiraSans}
+\usepackage[scaled=0.92]{FiraMono}
+\usetikzlibrary{arrows.meta,calc}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+
+\definecolor{ink}{HTML}{1F2128}
+\definecolor{muted}{HTML}{5E6373}
+\definecolor{edge}{HTML}{C9CCD4}
+\definecolor{nightbg}{HTML}{EEEBFC}
+\definecolor{night}{HTML}{5B4BD6}
+\definecolor{dawnbg}{HTML}{FCF1E8}
+\definecolor{dawn}{HTML}{C2602F}
+\definecolor{mem}{HTML}{2F8A3C}
+\definecolor{membg}{HTML}{E5F4E3}
+
+% Grid: two columns (night | morning), one row every \dy. Every box has the same size,
+% so every arrow is either horizontal or vertical.
+\def\xl{0}
+\def\xr{12.4}
+\def\dy{3.5}
+
+% Box content: bold title, then a muted subtitle
+\newcommand{\bx}[2]{{\fontsize{17}{20}\selectfont\bfseries #1}\\[3pt]{\fontsize{14}{17}\selectfont\color{muted}#2}}
+
+\tikzset{
+  box/.style={draw=edge, fill=white, rounded corners=7pt, line width=1.2pt,
+              minimum width=72mm, minimum height=23mm, text width=68mm,
+              align=center, text=ink, inner sep=3pt},
+  key/.style={box, draw=mem, fill=membg, line width=2pt},
+  num/.style={circle, fill=#1, text=white, font=\fontsize{14}{14}\selectfont\bfseries,
+              inner sep=0pt, minimum size=8mm},
+  arr/.style={-{Stealth[length=4mm,width=3.4mm]}, line width=1.6pt, draw=muted},
+  lab/.style={font=\fontsize{14}{17}\selectfont\itshape, text=muted, align=center},
+  lanetitle/.style={font=\fontsize{19}{23}\selectfont\bfseries, text=#1, anchor=south west},
+  lanesub/.style={font=\fontsize{14}{17}\selectfont, text=muted, anchor=south west},
+}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ── Lanes ────────────────────────────────────────────────────────────────
+\fill[nightbg, rounded corners=14pt] (\xl-4.4, 3.35) rectangle (\xl+4.4, -4*\dy-1.75);
+\node[lanetitle=night] at (\xl-4.0, 1.9) {While you sleep};
+\node[lanesub, anchor=north west] at (\xl-4.0, 1.85) {03:00, or on wake / login};
+\fill[dawnbg, rounded corners=14pt] (\xr-4.4, -2*\dy+3.35) rectangle (\xr+5.4, -5*\dy-1.75);
+\node[lanetitle=dawn] at (\xr-4.0, -2*\dy+1.9) {Next morning};
+\node[lanesub, anchor=north west] at (\xr-4.0, -2*\dy+1.85) {one sentence, you decide};
+
+% ── Night column ─────────────────────────────────────────────────────────
+\node[box] (conv) at (\xl, -0*\dy-0.6) {\bx{Your conversations}{Claude Code transcripts}};
+\node[box] (ext)  at (\xl, -1*\dy) {\bx{Extract what's new}{new text only, secrets masked}};
+\node[box] (cl)   at (\xl, -2*\dy) {\bx{Claude reads}{read-only, with subagents}};
+\node[box] (prop) at (\xl, -3*\dy) {\bx{Proposal}{each change with its evidence}};
+\node[box] (mode) at (\xl, -4*\dy) {\bx{Your mode decides}{review, intermediate\\or automatic}};
+
+% ── Morning column ───────────────────────────────────────────────────────
+\node[box] (week) at (\xr, -2*\dy) {\bx{Weekly review}{all projects, proposes only}};
+\node[box] (rev)  at (\xr, -3*\dy) {\bx{``Review the dreaming''}{Claude asks, you decide}};
+\node[key] (mem)  at (\xr, -4*\dy) {\bx{\color{mem}Memory}{\texttt{memory/*.md}}};
+\node[box] (bak)  at (\xr, -5*\dy) {\bx{Backup}{SHA-256 manifest, one-command undo}};
+
+% Step numbers
+\foreach \n/\nd/\c in {1/ext/night, 2/cl/night, 3/prop/night, 4/mode/night, 5/rev/dawn}
+  \node[num=\c] at (\nd.north west) {\n};
+
+% ── Arrows: only horizontal and vertical ─────────────────────────────────
+\draw[arr] (conv) -- (ext);
+\draw[arr] (ext) -- (cl);
+\draw[arr] (cl) -- (prop);
+\draw[arr] (prop) -- (mode);
+\draw[arr] (prop) -- node[lab, above=1mm]{the rest waits} (rev);
+\draw[arr] (mode) -- node[lab, above=1mm]{applied tonight} (mem);
+\draw[arr] (week) -- node[lab, right=2mm]{also reviewed} (rev);
+\draw[arr] (rev) -- node[lab, right=2mm]{what you approve} (mem);
+\draw[arr, dashed] (mem) -- node[lab, right=2mm]{copied first} (bak);
+
+% ── Credit ───────────────────────────────────────────────────────────────
+\node[anchor=north west, text width=82mm, font=\fontsize{13.5}{17}\selectfont, text=muted, align=left]
+  at (\xl-4.2, -5*\dy+1.0)
+  {Idea: Lamis Mukta,\\\textit{Learning while you sleep:}\\\textit{Beyond memory to dreaming},\\AI Native DevCon 2026};
+\end{tikzpicture}
+\end{document}
