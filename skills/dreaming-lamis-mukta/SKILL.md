@@ -1,6 +1,17 @@
 ---
 name: dreaming-lamis-mukta
-description: Consolidates ("dreams") Claude Code's auto-memory from past conversations, following the memory-and-dreaming idea Lamis Mukta (Anthropic) presented at AI Native DevCon. Reviews what the nightly job left pending, runs a manual dreaming pass for a project, and installs, checks, switches the mode of (review / intermediate / automatic) or removes an incremental nightly job that processes only new or changed sessions. Always backs up first and can undo; masks secrets; adds a weekly cross-project review that only proposes. Use it whenever someone says "review the dreaming", "review the dream", "what did it dream?", "run a dreaming", "consolidate my memories", "clean up my Claude Code memory", "is a dreaming due?", "set up / turn off nightly dreaming", "change the dreaming mode" or "mark this project as pending"; also in Spanish: «revisa el dreaming», «revisa el sueño», «vamos a revisar el sueño», «¿qué ha soñado?», «haz un dreaming», «consolida mis memorias». Not for the Managed Agents dreams API, which runs on the Claude Platform.
+description: >-
+  Consolidates ("dreams") Claude Code's auto-memory from past conversations, following the
+  memory-and-dreaming idea Lamis Mukta (Anthropic) presented at AI Native DevCon. Reviews what the
+  nightly job left pending, runs a manual dreaming pass for a project, and installs, checks, switches
+  the mode of (review / intermediate / automatic) or removes an incremental nightly job that processes
+  only new or changed sessions. Always backs up first and can undo; masks secrets; adds a weekly
+  cross-project review that only proposes. Use it whenever someone says "review the dreaming", "run a
+  dreaming", "consolidate my memories", "clean up my Claude Code memory", "is a dreaming due?", "set
+  up / turn off nightly dreaming", "change the dreaming mode" or "mark this project as pending"; also
+  in Spanish: «revisa el dreaming», «revisa el sueño», «vamos a revisar el sueño», «¿qué ha soñado?»,
+  «haz un dreaming», «consolida mis memorias». Not for the Managed Agents dreams API, which runs on
+  the Claude Platform.
 version: 5
 ---
 
