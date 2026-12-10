@@ -32,6 +32,14 @@ if [[ -z $1 && -f $stamp ]] && (( $(stat -f %m $stamp) >= ultima_prog )); then
   echo "Ya se ejecutó después de la última hora programada; nada que hacer."; exit 0
 fi
 
+# Modo de aplicación (obligatorio): lo fija install.sh --mode en $D/config
+[[ -f $D/config ]] && source $D/config
+case $MODO in
+  revisar|intermedio|automatico) ;;
+  *) echo "ERROR: falta el modo. Ejecuta install.sh --mode revisar|intermedio|automatico"; exit 1;;
+esac
+echo "Modo: $MODO"
+
 fecha=$(date +%Y-%m-%d)
 nuevas=()
 for cc in ~/.claude/projects/*(/); do
@@ -86,15 +94,22 @@ ENTRADAS
 
 TAREA
 1. Lee toda la memoria actual.
-2. Lanza un subagente por archivo de $work/ (herramienta Agent, model \"sonnet\", effort \"medium\"; agrupa los archivos pequeños en un mismo subagente; las sesiones largas vienen troceadas en «-parteNN»: un subagente por parte, y luego tú unes sus resultados en orden). No leas tú los archivos de sesión: delega siempre, para no llenar tu contexto para extraer hechos DURADEROS: decisiones, plazos y fechas, estados que cambiaron, preferencias y correcciones del usuario sobre cómo trabajar, referencias externas. Nada que solo importara a esa conversación ni lo que ya está en los archivos del proyecto.
+2. Lanza un subagente por archivo de $work/ (herramienta Agent, model \"sonnet\", effort \"medium\"; agrupa los archivos pequeños en un mismo subagente; las sesiones largas vienen troceadas en «-parteNN»: un subagente por parte, y luego tú unes sus resultados en orden). No leas tú los archivos de sesión: delega siempre, para no llenar tu contexto. Los subagentes extraen hechos DURADEROS: decisiones, plazos y fechas, estados que cambiaron, preferencias y correcciones del usuario sobre cómo trabajar, referencias externas. Nada que solo importara a esa conversación ni lo que ya está en los archivos del proyecto.
 3. Contrasta con la memoria: qué es nuevo, qué contradice o deja obsoleta una memoria, qué duplica algo existente, enlaces [[...]] rotos, entradas del índice que faltan.
 4. Tu RESPUESTA FINAL es la propuesta y nada más (en el idioma en que están escritas las memorias). Empieza exactamente por «# Propuesta de dreaming» y contiene: resumen de 3 líneas; luego cada cambio numerado con acción (crear / actualizar / borrar / fusionar), archivo, texto propuesto completo con su frontmatter, y evidencia (archivo de sesión, fecha y cita breve). Fechas relativas → absolutas. Marca qué es decisión del usuario y qué es solo recomendación de Claude. Si no hay nada que merezca la pena, responde «# Propuesta de dreaming» + «Sin cambios propuestos» y el motivo.
+5. Termina SIEMPRE la respuesta con un bloque legible por máquina con los mismos cambios (lista vacía [] si no hay ninguno), exactamente así:
+\`\`\`json dreaming-cambios
+[{\"n\": 1, \"accion\": \"crear|actualizar|borrar|fusionar\", \"archivo\": \"nombre.md\", \"origen\": \"usuario|claude\", \"contenido\": \"archivo COMPLETO con frontmatter (vacío si borrar)\", \"indice\": \"- [Título](nombre.md) — gancho (vacío si borrar)\", \"borrar\": [\"archivos que absorbe, solo en fusionar\"]}]
+\`\`\`
+   «origen» es \"usuario\" solo si el hecho lo dijo o decidió el usuario; si es una recomendación o propuesta de Claude, \"claude\". «archivo» es solo el nombre (sin carpetas), nunca MEMORY.md.
 
 REGLAS
 - No escribas ni modifiques ningún archivo: solo lees y respondes.
 - Distingue lo que el usuario dijo o decidió de lo que solo propuso Claude.
 - Datos personales: no los copies más allá de lo que ya hay en la memoria."
 
+  hmem() { cat /dev/null $mem/*.md(N) | shasum -a 256 }
+  antes=$(hmem)
   claude -p "$prompt" --model sonnet --permission-mode dontAsk --no-session-persistence \
     --add-dir $mem $work \
     --allowedTools Read Glob Grep Agent --disallowedTools Write Edit NotebookEdit Bash \
@@ -102,6 +117,11 @@ REGLAS
   rc=$?
   if (( rc == 0 )) && grep -q '^# Propuesta de dreaming' $D/logs/$key-$fecha.out; then
     sed -n '/^# Propuesta de dreaming/,$p' $D/logs/$key-$fecha.out > $out
+    # Si la memoria cambió mientras Claude trabajaba (p. ej. una sesión abierta), no se aplica nada
+    modo_ef=$MODO
+    if [[ $(hmem) != $antes ]]; then modo_ef=revisar; echo "  la memoria cambió durante el dreaming: no se aplica nada"; fi
+    res=$(python3 $D/dreaming-apply.py $out $mem $modo_ef $D/backups/$key/$(date +%Y-%m-%d_%H%M))
+    echo "  $res"
     $CHECK $proj --save >/dev/null
     rm -f $D/$key.force
     nuevas+=(${proj:t})
@@ -113,6 +133,6 @@ done
 
 [[ $1 == --dry-run || $1 == --init || -n $ONLY ]] || touch $stamp
 if (( ${#nuevas} )); then
-  osascript -e "display notification \"Propuestas para: ${(j:, :)nuevas}\" with title \"Dreaming nocturno\" sound name \"default\"" 2>/dev/null
+  osascript -e "display notification \"Modo $MODO. Propuestas para: ${(j:, :)nuevas}\" with title \"Dreaming nocturno\" sound name \"default\"" 2>/dev/null
 fi
 echo "=== $(date '+%H:%M:%S') fin"
