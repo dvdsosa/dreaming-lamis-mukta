@@ -1,0 +1,118 @@
+#!/bin/zsh
+# dreaming-nightly.sh — dreaming incremental nocturno de las memorias de Claude Code.
+#
+# Lo lanza launchd a las 3:00 (y al iniciar sesión, para recuperar una noche perdida).
+# Para cada proyecto con sesiones nuevas o cambiadas:
+#   1. extrae SOLO el texto nuevo de esas sesiones (dreaming-extract.py)
+#   2. lanza Claude Code sin interfaz (Sonnet, subagentes Sonnet) para que proponga cambios
+#   3. Claude solo lee y responde (sin permiso de escritura); el script guarda su respuesta
+#      en ~/.claude/dreaming/propuestas/ — NUNCA se tocan las memorias
+#   4. marca esas sesiones como consolidadas (dreaming-check.sh --save)
+# Opciones: --force (ejecuta aunque ya se haya hecho hoy), --dry-run (solo dice qué haría),
+#           --init (registra el estado actual de todos los proyectos sin procesar nada).
+setopt null_glob
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+D=~/.claude/dreaming
+CHECK=$D/dreaming-check.sh
+MAX_SES=${MAX_SES:-15}          # máximo de sesiones por proyecto y noche
+MIN_CHARS=${MIN_CHARS:-1500}    # por debajo de esto, el texto nuevo no merece un dreaming
+mkdir -p $D/propuestas $D/logs $D/work; cd $D
+log=$D/logs/$(date +%Y-%m).log
+exec >>$log 2>&1
+echo "=== $(date '+%Y-%m-%d %H:%M:%S') inicio ${*:-}"
+
+# Recuperación sin repeticiones: ejecutar solo si la última ejecución es anterior a la
+# última hora programada (DREAM_HOUR, por defecto 3:00). Así, si el Mac estaba apagado a
+# esa hora, la ejecución al iniciar sesión la recupera; si ya se hizo, no se repite.
+stamp=$D/last-nightly
+H=${DREAM_HOUR:-3}
+hoy=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) $(printf %02d $H):00:00" +%s)
+ultima_prog=$(( $(date +%s) >= hoy ? hoy : hoy - 86400 ))
+if [[ -z $1 && -f $stamp ]] && (( $(stat -f %m $stamp) >= ultima_prog )); then
+  echo "Ya se ejecutó después de la última hora programada; nada que hacer."; exit 0
+fi
+
+fecha=$(date +%Y-%m-%d)
+nuevas=()
+for cc in ~/.claude/projects/*(/); do
+  key=${cc:t}
+  [[ $key == *claude-tmp* || $key == *-claude-dreaming* || $key == -private-* || $key == -tmp-* ]] && continue
+  js=($cc/*.jsonl(om))
+  (( ${#js} )) || continue
+  # Carpeta real del proyecto: el primer cwd de sus sesiones cuya clave coincide con la carpeta
+  proj=$(python3 -c 'import json,sys,re,unicodedata
+key=sys.argv[1]
+def k(p): return re.sub(r"[^A-Za-z0-9]","-",unicodedata.normalize("NFC",p))
+for f in sys.argv[2:]:
+    for i,l in enumerate(open(f)):
+        if i>500: break
+        if "\"cwd\"" in l:
+            try: c=json.loads(l).get("cwd","")
+            except Exception: continue
+            if k(c)==key: print(c); sys.exit()' $key $js)
+  [[ -n $proj && -d $proj ]] || { echo "· $key: no encuentro la carpeta del proyecto, se salta"; continue }
+  [[ $proj == /private/* || $proj == /tmp/* || $proj == /var/* || $proj == */.claude/* ]] && continue
+  [[ -n $ONLY && $proj != *$ONLY* ]] && continue   # ONLY=texto: limitar a un proyecto (pruebas)
+
+  if [[ $1 == --init ]]; then $CHECK $proj --save | sed "s|^|· $proj: |"; continue; fi
+
+  lista=("${(@f)$($CHECK $proj --sessions)}")
+  lista=(${lista:#})
+  (( ${#lista} )) || continue
+  lista=(${lista[1,$MAX_SES]})
+  if [[ $1 == --dry-run ]]; then echo "· $proj: ${#lista} sesiones → dreaming"; continue; fi
+
+  work=$D/work/$key/$fecha; rm -rf $work; mkdir -p $work
+  total=0
+  for linea in $lista; do
+    f=${linea% *}; off=${linea##* }
+    n=$(python3 $D/dreaming-extract.py $f $off $work/${f:t:r}.md) || n=0
+    total=$((total + n))
+  done
+  # <proyecto>.force: procesar aunque haya poco texto (se borra tras usarse)
+  if (( total < MIN_CHARS )) && [[ ! -f $D/$key.force ]]; then
+    echo "· $proj: solo $total caracteres nuevos; se marca sin dreaming"
+    $CHECK $proj --save >/dev/null; continue
+  fi
+
+  mem=$cc/memory
+  out=$D/propuestas/$key-$fecha.md
+  echo "· $proj: ${#lista} sesiones, $total caracteres → Claude"
+  prompt="Eres el proceso de «dreaming» nocturno de las memorias de Claude Code del proyecto $proj.
+
+ENTRADAS
+- Memoria actual (solo lectura): $mem/ (índice MEMORY.md y un archivo por memoria, con frontmatter name/description/metadata.type).
+- Texto NUEVO de las sesiones desde el último dreaming: los archivos .md de $work/ (uno por sesión; USUARIO = la persona, CLAUDE = el asistente).
+
+TAREA
+1. Lee toda la memoria actual.
+2. Lanza un subagente por archivo de $work/ (herramienta Agent, model \"sonnet\", effort \"medium\"; agrupa los archivos pequeños en un mismo subagente; las sesiones largas vienen troceadas en «-parteNN»: un subagente por parte, y luego tú unes sus resultados en orden). No leas tú los archivos de sesión: delega siempre, para no llenar tu contexto para extraer hechos DURADEROS: decisiones, plazos y fechas, estados que cambiaron, preferencias y correcciones del usuario sobre cómo trabajar, referencias externas. Nada que solo importara a esa conversación ni lo que ya está en los archivos del proyecto.
+3. Contrasta con la memoria: qué es nuevo, qué contradice o deja obsoleta una memoria, qué duplica algo existente, enlaces [[...]] rotos, entradas del índice que faltan.
+4. Tu RESPUESTA FINAL es la propuesta y nada más (en el idioma en que están escritas las memorias). Empieza exactamente por «# Propuesta de dreaming» y contiene: resumen de 3 líneas; luego cada cambio numerado con acción (crear / actualizar / borrar / fusionar), archivo, texto propuesto completo con su frontmatter, y evidencia (archivo de sesión, fecha y cita breve). Fechas relativas → absolutas. Marca qué es decisión del usuario y qué es solo recomendación de Claude. Si no hay nada que merezca la pena, responde «# Propuesta de dreaming» + «Sin cambios propuestos» y el motivo.
+
+REGLAS
+- No escribas ni modifiques ningún archivo: solo lees y respondes.
+- Distingue lo que el usuario dijo o decidió de lo que solo propuso Claude.
+- Datos personales: no los copies más allá de lo que ya hay en la memoria."
+
+  claude -p "$prompt" --model sonnet --permission-mode dontAsk --no-session-persistence \
+    --add-dir $mem $work \
+    --allowedTools Read Glob Grep Agent --disallowedTools Write Edit NotebookEdit Bash \
+    < /dev/null > $D/logs/$key-$fecha.out 2>&1
+  rc=$?
+  if (( rc == 0 )) && grep -q '^# Propuesta de dreaming' $D/logs/$key-$fecha.out; then
+    sed -n '/^# Propuesta de dreaming/,$p' $D/logs/$key-$fecha.out > $out
+    $CHECK $proj --save >/dev/null
+    rm -f $D/$key.force
+    nuevas+=(${proj:t})
+    echo "  propuesta: $out"
+  else
+    echo "  ERROR (rc=$rc): no se generó la propuesta; ver $D/logs/$key-$fecha.out. Las sesiones quedan pendientes."
+  fi
+done
+
+[[ $1 == --dry-run || $1 == --init || -n $ONLY ]] || touch $stamp
+if (( ${#nuevas} )); then
+  osascript -e "display notification \"Propuestas para: ${(j:, :)nuevas}\" with title \"Dreaming nocturno\" sound name \"default\"" 2>/dev/null
+fi
+echo "=== $(date '+%H:%M:%S') fin"
